@@ -10,10 +10,22 @@ export class MailService {
   constructor() {
     this.transporter = nodemailer.createTransport({
       service: 'gmail',
+      connectionTimeout: 5_000,
+      greetingTimeout: 5_000,
+      socketTimeout: 5_000,
       auth: {
         user: process.env.GMAIL_USER,
         pass: process.env.GMAIL_APP_PASSWORD,
       },
+    });
+  }
+
+  private sendInBackground(
+    options: nodemailer.SendMailOptions,
+    errorLabel: string,
+  ): void {
+    void this.transporter.sendMail(options).catch((error) => {
+      this.logger.error(errorLabel, error);
     });
   }
 
@@ -44,14 +56,14 @@ export class MailService {
       .replace(/'/g, '&#39;');
   }
 
-  async sendContactNotification(data: {
+  sendContactNotification(data: {
     name: string;
     surname: string;
     email: string;
     message: string;
   }): Promise<void> {
-    try {
-      await this.transporter.sendMail({
+    this.sendInBackground(
+      {
         from: `Formulario FLG <${process.env.GMAIL_USER}>`,
         to: process.env.GMAIL_USER,
         replyTo: data.email,
@@ -64,13 +76,13 @@ export class MailService {
                 <p><strong>Mensaje:</strong></p>
                 <p>${data.message.replace(/\n/g, '<br>')}</p>
                 `,
-      });
-    } catch (error) {
-      this.logger.error(`Error al enviar el email de contacto`, error);
-    }
+      },
+      'Error al enviar el email de contacto',
+    );
+    return Promise.resolve();
   }
 
-  async sendPasswordReset(data: {
+  sendPasswordReset(data: {
     to: string;
     name: string;
     resetUrl: string;
@@ -171,19 +183,23 @@ export class MailService {
 </body>
 </html>`;
 
-      await this.transporter.sendMail({
-        from: `FLG <${process.env.GMAIL_USER}>`,
-        to: data.to,
-        subject: `Restablecer tu contraseña — FLG`,
-        text,
-        html,
-      });
+      this.sendInBackground(
+        {
+          from: `FLG <${process.env.GMAIL_USER}>`,
+          to: data.to,
+          subject: `Restablecer tu contraseña — FLG`,
+          text,
+          html,
+        },
+        'Error al enviar el email de recuperación',
+      );
     } catch (error) {
       this.logger.error(`Error al enviar el email de recuperación`, error);
     }
+    return Promise.resolve();
   }
 
-  async sendPaymentReceipt(data: {
+  sendPaymentReceipt(data: {
     to: string;
     name: string;
     planName: string;
@@ -219,19 +235,23 @@ export class MailService {
                 <p>Gracias por tu confianza en FLG.</p>
                 `;
 
-      await this.transporter.sendMail({
-        from: `FLG <${process.env.GMAIL_USER}>`,
-        to: data.to,
-        subject: `Recibo de pago — FLG`,
-        text,
-        html,
-      });
+      this.sendInBackground(
+        {
+          from: `FLG <${process.env.GMAIL_USER}>`,
+          to: data.to,
+          subject: `Recibo de pago — FLG`,
+          text,
+          html,
+        },
+        'Error al enviar el recibo de pago',
+      );
     } catch (error) {
       this.logger.error(`Error al enviar el recibo de pago`, error);
     }
+    return Promise.resolve();
   }
 
-  async sendRenewalFailure(data: {
+  sendRenewalFailure(data: {
     to: string;
     name: string;
     planName: string;
@@ -254,13 +274,16 @@ export class MailService {
                   <p>Gracias por tu confianza en FLG.</p>
                   `;
 
-        await this.transporter.sendMail({
-          from: `FLG <${process.env.GMAIL_USER}>`,
-          to: data.to,
-          subject: `No pudimos procesar el pago de tu membresía`,
-          text,
-          html,
-        });
+        this.sendInBackground(
+          {
+            from: `FLG <${process.env.GMAIL_USER}>`,
+            to: data.to,
+            subject: `No pudimos procesar el pago de tu membresía`,
+            text,
+            html,
+          },
+          'Error al enviar el aviso de renovación fallida',
+        );
       } else {
         // Final attempt
         const text = `Hola ${data.name},\n\nTu membresía vence mañana.\n\nEsta fue nuestra última semana intentando procesar el pago automático. Si no actualizas tu método de pago o realizas un pago en persona antes del ${formattedEndDate}, tu acceso se cancelará.\n\nActualiza tu método de pago aquí: ${frontendUrl}/mi-cuenta/pagos\n\nGracias por tu confianza en FLG.`;
@@ -274,13 +297,16 @@ export class MailService {
                   <p>Gracias por tu confianza en FLG.</p>
                   `;
 
-        await this.transporter.sendMail({
-          from: `FLG <${process.env.GMAIL_USER}>`,
-          to: data.to,
-          subject: `Tu membresía vence mañana`,
-          text,
-          html,
-        });
+        this.sendInBackground(
+          {
+            from: `FLG <${process.env.GMAIL_USER}>`,
+            to: data.to,
+            subject: `Tu membresía vence mañana`,
+            text,
+            html,
+          },
+          'Error al enviar el aviso de renovación fallida',
+        );
       }
     } catch (error) {
       this.logger.error(
@@ -288,9 +314,10 @@ export class MailService {
         error,
       );
     }
+    return Promise.resolve();
   }
 
-  async sendRefundConfirmation(data: {
+  sendRefundConfirmation(data: {
     to: string;
     name: string;
     refundedAmount: number;
@@ -314,15 +341,19 @@ export class MailService {
                 <p>Gracias por haber sido parte de FLG.</p>
                 `;
 
-      await this.transporter.sendMail({
-        from: `FLG <${process.env.GMAIL_USER}>`,
-        to: data.to,
-        subject: `Reembolso procesado — FLG`,
-        text,
-        html,
-      });
+      this.sendInBackground(
+        {
+          from: `FLG <${process.env.GMAIL_USER}>`,
+          to: data.to,
+          subject: `Reembolso procesado — FLG`,
+          text,
+          html,
+        },
+        'Error al enviar la confirmación de reembolso',
+      );
     } catch (error) {
       this.logger.error(`Error al enviar la confirmación de reembolso`, error);
     }
+    return Promise.resolve();
   }
 }
