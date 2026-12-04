@@ -26,7 +26,7 @@ export function monthsUsed(
   );
 
   if (daysElapsed <= 0) return 0;
-  return Math.floor(daysElapsed / numDays);
+  return Math.ceil(daysElapsed / numDays);
 }
 
 
